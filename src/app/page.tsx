@@ -7,6 +7,7 @@ import WorkflowSection from "@/components/WorkflowSection";
 import PhotoStrip from "@/components/PhotoStrip";
 import FeatureBands from "@/components/FeatureBands";
 import ScreenShowcase from "@/components/ScreenShowcase";
+import RealQuoteSection from "@/components/RealQuoteSection";
 import WhyNotAChatbot from "@/components/WhyNotAChatbot";
 import PricingSection from "@/components/PricingSection";
 import FaqSection from "@/components/FaqSection";
@@ -44,6 +45,7 @@ export default function Home() {
         <PhotoStrip heading="Real jobs, quoted on Yebo" />
         <FeatureBands />
         <ScreenShowcase />
+        <RealQuoteSection />
         <WhyNotAChatbot />
         <PricingSection />
         <FaqSection />
