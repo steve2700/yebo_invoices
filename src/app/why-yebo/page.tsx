@@ -3,6 +3,7 @@ import InfoPage from "@/components/InfoPage";
 import WhyNotAChatbot from "@/components/WhyNotAChatbot";
 import OldWaySection from "@/components/OldWaySection";
 import ScreenShowcase from "@/components/ScreenShowcase";
+import ExploreSection from "@/components/ExploreSection";
 
 const title = "Why Yebo | Built for quotes and invoices, not a chatbot";
 const description = "Yebo uses AI to draft your quote, but the numbers, dates and links are always yours. See why a purpose-built quoting app beats a general chatbot for a small business.";

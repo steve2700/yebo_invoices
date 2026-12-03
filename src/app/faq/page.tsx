@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import InfoPage from "@/components/InfoPage";
 import FaqSection, { questions } from "@/components/FaqSection";
+import ExploreSection from "@/components/ExploreSection";
 
 const title = "Yebo questions | Answers before you start";
 const description = "Do clients need an account? How do I get paid? Can I cancel? Straight answers about quotes, invoices, plans and your information on Yebo.";
@@ -22,6 +23,7 @@ export default function Faq() {
   return (
     <InfoPage  title="Good questions, straight answers" intro="Everything people ask before they send their first quote on Yebo." jsonLd={jsonLd}>
       <FaqSection />
+      <ExploreSection />
     </InfoPage>
   );
 }

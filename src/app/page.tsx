@@ -11,6 +11,7 @@ import WhyNotAChatbot from "@/components/WhyNotAChatbot";
 import PricingSection from "@/components/PricingSection";
 import FaqSection from "@/components/FaqSection";
 import ClosingSection from "@/components/ClosingSection";
+import ExploreSection from "@/components/ExploreSection";
 import LandingFooter from "@/components/LandingFooter";
 
 const description =
@@ -46,6 +47,7 @@ export default function Home() {
         <WhyNotAChatbot />
         <PricingSection />
         <FaqSection />
+        <ExploreSection tone="chalk" />
         <ClosingSection />
       </main>
       <LandingFooter />

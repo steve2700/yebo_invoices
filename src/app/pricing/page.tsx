@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import InfoPage from "@/components/InfoPage";
 import PricingSection from "@/components/PricingSection";
+import ExploreSection from "@/components/ExploreSection";
 import { PLANS, PLAN_ORDER } from "@/lib/plans";
 
 const title = "Yebo pricing | Plans from R49 a month";
@@ -34,6 +35,7 @@ export default function Pricing() {
       jsonLd={jsonLd}
     >
       <PricingSection />
+      <ExploreSection />
     </InfoPage>
   );
 }
