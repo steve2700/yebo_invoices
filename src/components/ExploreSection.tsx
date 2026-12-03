@@ -24,7 +24,7 @@ export default function ExploreSection({ tone = "white" }: { tone?: "white" | "c
             </li>
           ))}
         </ul>
-        <p className="mt-6 text-sm font-bold"><Link className="text-yebo underline underline-offset-4" href="/quote-templates">All quote templates</Link> · <Link className="text-yebo underline underline-offset-4" href="/guides">All guides</Link></p>
+        <p className="mt-6 text-sm font-bold"><Link className="text-yebo underline underline-offset-4" href="/quote-templates">All quote templates</Link> · <Link className="text-yebo underline underline-offset-4" href="/guides">All guides</Link> · <Link className="text-yebo underline underline-offset-4" href="/prices">Price guides</Link></p>
       </div>
     </section>
   );

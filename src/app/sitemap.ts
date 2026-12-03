@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { appUrl } from "@/lib/url";
 import { GUIDES, TRADES, UPDATED } from "@/lib/seo-pages";
+import { PRICE_GUIDES, PRICES_UPDATED } from "@/lib/price-guides";
 import { FEATURE_GROUPS } from "@/lib/features";
 import { PAGES } from "@/lib/opportunities";
 
@@ -26,6 +27,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...TRADES.map((t) => ({ url: `${appUrl()}/quote-templates/${t.slug}`, changeFrequency: "monthly" as const, priority: 0.6, lastModified: UPDATED })),
     { url: `${appUrl()}/guides`, changeFrequency: "monthly", priority: 0.6, lastModified: UPDATED },
     ...GUIDES.map((g) => ({ url: `${appUrl()}/guides/${g.slug}`, changeFrequency: "monthly" as const, priority: 0.6, lastModified: UPDATED })),
+    { url: `${appUrl()}/prices`, changeFrequency: "monthly", priority: 0.7, lastModified: PRICES_UPDATED },
+    ...PRICE_GUIDES.map((g) => ({ url: `${appUrl()}/prices/${g.slug}`, changeFrequency: "monthly" as const, priority: 0.7, lastModified: PRICES_UPDATED })),
     { url: `${appUrl()}/privacy`, changeFrequency: "yearly", priority: 0.3 },
     { url: `${appUrl()}/terms`, changeFrequency: "yearly", priority: 0.3 },
   ];

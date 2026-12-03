@@ -1,8 +1,13 @@
 import Link from "next/link";
+import JoinBar from "@/components/JoinBar";
 import { GUIDES, TRADES, UPDATED, UPDATED_LABEL, rand, type Faq, type Line } from "@/lib/seo-pages";
 
 export const Wrap = ({ children }: { children: React.ReactNode }) => (
-  <div className="mx-auto flex max-w-3xl flex-col gap-12 px-5 py-12 sm:px-8 sm:py-16">{children}</div>
+  <div className="mx-auto flex max-w-3xl flex-col gap-12 px-5 py-12 sm:px-8 sm:py-16">
+    {children}
+    <div aria-hidden="true" className="h-12" />
+    <JoinBar />
+  </div>
 );
 
 export const H2 = ({ children, id }: { children: React.ReactNode; id?: string }) => (
