@@ -29,6 +29,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     { href: "/admin/reminders", label: "Reminder emails" },
     { href: "/admin/weekly", label: "Weekly reviews" },
     { href: "/admin/monthly", label: "Monthly reports" },
+    { href: "/admin/thanks", label: "Thank you and share" },
   ];
 
   return (
