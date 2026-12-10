@@ -30,7 +30,7 @@ export default async function PricePage({ params }: Props) {
     "@context": "https://schema.org",
     "@graph": [
       crumbs([{ name: "Home", path: "/" }, { name: "Price guides", path: "/prices" }, { name: g.short, path }], base),
-      { ...articleLd({ base, path, headline: g.h1, description: g.description }), datePublished: PRICES_UPDATED, dateModified: PRICES_UPDATED },
+      { ...articleLd({ base, path, headline: g.h1, description: g.description }), datePublished: g.checked ?? PRICES_UPDATED, dateModified: g.checked ?? PRICES_UPDATED },
       faqLd(g.faqs),
     ],
   };
@@ -41,7 +41,7 @@ export default async function PricePage({ params }: Props) {
   return (
     <InfoPage eyebrow="Price guide" title={g.h1} intro={g.intro} jsonLd={jsonLd}>
       <Wrap>
-        <p className="text-sm text-yebo-deep/60">Written by the Yebo Invoices team. Figures checked against the sources below on <time dateTime={PRICES_UPDATED}>{PRICES_UPDATED_LABEL}</time>.</p>
+        <p className="text-sm text-yebo-deep/60">Written by the Yebo Invoices team. Figures checked against the sources below on <time dateTime={g.checked ?? PRICES_UPDATED}>{g.checkedLabel ?? PRICES_UPDATED_LABEL}</time>.</p>
         <Quick text={g.quick} />
         <Toc items={toc} />
         {g.tables.map((t) => (

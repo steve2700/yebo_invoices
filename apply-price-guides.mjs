@@ -1,4 +1,4 @@
-// Adds the price guides (/prices and ten guides) and the floating "Join Yebo Invoices" bar. Safe to run twice.
+// Adds the price guides (/prices and the guides) and the floating "Join Yebo Invoices" bar. Safe to run twice.
 // Needs the quote-template pages from apply-seo-pages.mjs to be in place first.
 import fs from "node:fs";
 
@@ -25,9 +25,10 @@ patch("src/app/sitemap.ts", [
     label: "entries", marker: "/prices",
     from: `    { url: \`\${appUrl()}/privacy\`, changeFrequency: "yearly", priority: 0.3 },`,
     to: `    { url: \`\${appUrl()}/prices\`, changeFrequency: "monthly", priority: 0.7, lastModified: PRICES_UPDATED },
-    ...PRICE_GUIDES.map((g) => ({ url: \`\${appUrl()}/prices/\${g.slug}\`, changeFrequency: "monthly" as const, priority: 0.7, lastModified: PRICES_UPDATED })),
+    ...PRICE_GUIDES.map((g) => ({ url: \`\${appUrl()}/prices/\${g.slug}\`, changeFrequency: "monthly" as const, priority: 0.7, lastModified: g.checked ?? PRICES_UPDATED })),
     { url: \`\${appUrl()}/privacy\`, changeFrequency: "yearly", priority: 0.3 },`,
   },
+  { label: "per-guide dates", marker: "g.checked", from: "priority: 0.7, lastModified: PRICES_UPDATED })),", to: "priority: 0.7, lastModified: g.checked ?? PRICES_UPDATED })),", },
 ]);
 
 console.log("Footer (optional)");

@@ -28,7 +28,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${appUrl()}/guides`, changeFrequency: "monthly", priority: 0.6, lastModified: UPDATED },
     ...GUIDES.map((g) => ({ url: `${appUrl()}/guides/${g.slug}`, changeFrequency: "monthly" as const, priority: 0.6, lastModified: UPDATED })),
     { url: `${appUrl()}/prices`, changeFrequency: "monthly", priority: 0.7, lastModified: PRICES_UPDATED },
-    ...PRICE_GUIDES.map((g) => ({ url: `${appUrl()}/prices/${g.slug}`, changeFrequency: "monthly" as const, priority: 0.7, lastModified: PRICES_UPDATED })),
+    ...PRICE_GUIDES.map((g) => ({ url: `${appUrl()}/prices/${g.slug}`, changeFrequency: "monthly" as const, priority: 0.7, lastModified: g.checked ?? PRICES_UPDATED })),
     { url: `${appUrl()}/privacy`, changeFrequency: "yearly", priority: 0.3 },
     { url: `${appUrl()}/terms`, changeFrequency: "yearly", priority: 0.3 },
   ];
