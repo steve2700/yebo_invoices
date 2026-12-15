@@ -16,7 +16,7 @@ import SendEmailCard from "../SendEmailCard";
 import CreditNoteCard from "../CreditNoteCard";
 import ConfirmForm from "../ConfirmForm";
 import { convertToInvoice, deleteDraft, duplicateDocument, markDepositReceived, markPaid, reopenQuote, sendDraft, startRecurring, stopRecurring, deletePhoto } from "../actions";
-import { changeDueDate, extendQuote, reviseQuote } from "../revise-actions";
+import { changeDueDate, changeExpiry, extendQuote, reviseQuote } from "../revise-actions";
 import { ordinal } from "@/lib/recurring";
 import { viewDetail } from "@/lib/view-time";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -110,9 +110,9 @@ const btnPrimary = "inline-flex min-h-11 items-center justify-center rounded-xl 
 const btnDark = "inline-flex min-h-11 items-center justify-center rounded-xl bg-ink px-5 py-2.5 text-sm font-extrabold text-white shadow-sm transition hover:bg-ink/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2";
 const btnOutline = "inline-flex min-h-11 items-center justify-center rounded-xl border-2 border-ink/15 px-4 py-2 text-sm font-bold text-ink transition hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yebo focus-visible:ring-offset-2";
 
-export default async function DocumentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ photos?: string; credit?: string; issued?: string; due?: string }> }) {
+export default async function DocumentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ photos?: string; credit?: string; issued?: string; due?: string; expiry?: string }> }) {
   const { id } = await params;
-  const { photos: photosFlag, credit: creditFlag, issued: issuedFlag, due: dueResult } = await searchParams;
+  const { photos: photosFlag, credit: creditFlag, issued: issuedFlag, due: dueResult, expiry: expiryResult } = await searchParams;
   const sb = await createClient();
   const { data: d } = await sb.from("documents").select("*,clients(name,email,whatsapp_number,statement_token)").eq("id", id).single();
   if (!d) notFound();
@@ -246,7 +246,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   else if (d.status === "declined") next = { tone: "stop", title: `${first} declined this quote`, text: "A friendly message asking what they would like changed can win it back. You can also duplicate it, adjust it and send a new one." };
   else if (d.status === "paid" && !isQuote && creditedCents > 0 && amountPaid - creditedCents <= 0) next = { tone: "done", title: "Settled by credit note", text: "This invoice was fully credited, so nothing is owed and no payment came in." };
   else if (d.status === "paid") next = { tone: "done", title: "Paid in full. Well done.", text: "Nothing more to do. A quick thank you on WhatsApp goes a long way, and your dashboard has already been updated." };
-  else if (expired) next = { tone: "stop", title: "This quote has expired", text: `${first} can no longer accept it. Duplicate it to send a fresh one.` };
+  else if (expired) next = { tone: "stop", title: "This quote has expired", text: `${first} can no longer accept it. Extend it in the box below and the same link works again, or duplicate it to send a fresh one.` };
   else if (d.status === "sent") next = { tone: "wait", title: `Waiting for ${first} to open it`, text: "You will see it here the moment they do. If you have not heard anything in a day or two, send a gentle follow-up." };
   else if (d.status === "viewed" && isQuote) next = { tone: "wait", title: `${first} has opened your quote`, text: "They are looking at it. If you have not heard back in a couple of days, a friendly follow-up helps." };
   else if (invoiceClaimed) next = { tone: "go", title: `${first} says they have paid`, text: `Check your bank for ${formatRand(balanceDue)} with the reference ${d.number}. When it has arrived, record the payment below. Bank transfers can take a day to show.` };
@@ -453,13 +453,37 @@ export default async function DocumentPage({ params, searchParams }: { params: P
       )}
       {isQuote && ["sent", "viewed", "declined", "expired"].includes(d.status) && (
         <Section title="Change or extend this quote">
-          {(d.revive_requested_at || expired) && (
+          {d.revive_requested_at && (
             <ActionCard icon="⏳" title={d.revive_requested_at ? `${first} still wants this job` : "This quote has expired"} description={d.revive_requested_at ? "They tapped \"Yes, I still want this\". Give them 14 more days and they can accept from the same link." : "Give it 14 more days and the same link works again."}>
               <form action={extendQuote}>
                 <input type="hidden" name="id" value={d.id} />
                 <SubmitButton pendingLabel="Extending…" className={btnOutline}>Extend by 14 days</SubmitButton>
               </form>
             </ActionCard>
+          )}
+          {["sent", "viewed", "expired"].includes(d.status) && (
+            <>
+              {expiryResult === "saved" && <p role="status" className="rounded-2xl bg-lime/40 p-3 text-sm font-bold text-ink">Saved. {first}'s link now works until the new date. Nothing needs to be sent again.</p>}
+              {expiryResult === "failed" && <p role="alert" className="rounded-2xl bg-orange/15 p-3 text-sm font-bold text-ink">Could not save the new date. Please try again, and tell me if it keeps happening.</p>}
+              {expiryResult === "bad" && <p role="alert" className="rounded-2xl bg-orange/15 p-3 text-sm font-bold text-ink">Pick today or a later date.</p>}
+              {expiryResult === "closed" && <p role="alert" className="rounded-2xl bg-orange/15 p-3 text-sm font-bold text-ink">This quote can no longer be extended, for example because a revised quote has been sent.</p>}
+              <ActionCard icon="📅" title={expired ? "This quote has expired" : d.expiry_date ? `Valid until ${formatDate(d.expiry_date)}` : "Give this quote more time"} description={`Does ${first} need more time? Pick a new date. The link stays exactly the same, so nothing needs to be sent again.`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  {[["7", "In 7 days"], ["14", "In 14 days"], ["30", "In 30 days"]].map(([n, label]) => (
+                    <form key={n} action={changeExpiry}>
+                      <input type="hidden" name="id" value={d.id} />
+                      <input type="hidden" name="days" value={n} />
+                      <SubmitButton pendingLabel="Saving…" className={btnOutline}>{label}</SubmitButton>
+                    </form>
+                  ))}
+                </div>
+                <form action={changeExpiry} className="mt-3 flex flex-wrap items-center gap-2">
+                  <input type="hidden" name="id" value={d.id} />
+                  <input type="date" name="date" min={today} required defaultValue={d.expiry_date && d.expiry_date >= today ? d.expiry_date : undefined} className="min-h-11 rounded-xl border-2 border-ink/15 bg-white px-3 text-sm font-bold text-ink" />
+                  <SubmitButton pendingLabel="Saving…" className={btnOutline}>Save date</SubmitButton>
+                </form>
+              </ActionCard>
+            </>
           )}
           <ActionCard icon="✏️" title="Send a revised quote" description={`Need to change the price or the work? Edit a copy and send it. ${first}'s old link then points to the new quote, so there is never any confusion about which one is real.`}>
             <form action={reviseQuote}>

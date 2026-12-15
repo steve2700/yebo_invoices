@@ -78,3 +78,47 @@ export async function extendQuote(fd: FormData) {
   revalidatePath("/app");
   redirect(`/app/documents/${id}`);
 }
+
+
+// The owner gives the client more time on a quote that is still open (or just expired). The link never changes.
+// Quick choices count days from today; a picked date must be today or later.
+export async function changeExpiry(fd: FormData) {
+  const id = fd.get("id");
+  if (!idOk(id)) return;
+  const today = southAfricaDate();
+  const days = String(fd.get("days") ?? "");
+  let date = String(fd.get("date") ?? "");
+  if (/^\d{1,3}$/.test(days)) {
+    const base = new Date(today + "T00:00:00Z");
+    base.setUTCDate(base.getUTCDate() + Number(days));
+    date = base.toISOString().slice(0, 10);
+  }
+  let result = "bad";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date) && date >= today) {
+    const sb = await createClient();
+    // RLS only lets you see your own quotes, so finding it here proves it is yours.
+    const { data: own } = await sb.from("documents").select("id,type,status").eq("id", id).maybeSingle();
+    const { count: newer } = await sb.from("documents").select("id", { count: "exact", head: true }).eq("revises_id", id).neq("status", "draft");
+    if (!own || own.type !== "quote" || !["sent", "viewed", "expired"].includes(own.status) || (newer ?? 0) > 0) result = "closed";
+    else {
+      const patch = { expiry_date: date, revive_requested_at: null };
+      let saved = await sb.from("documents").update(patch).eq("id", id).select("expiry_date");
+      if (saved.error || !saved.data?.length) {
+        console.error("[expiry] normal save did not stick, retrying:", saved.error?.message ?? "no row changed");
+        saved = await createAdminClient().from("documents").update(patch).eq("id", id).select("expiry_date");
+      }
+      if (saved.error || !saved.data?.length) { console.error("[expiry] could not save:", saved.error?.message ?? "no row changed"); result = "failed"; }
+      else {
+        if (own.status === "expired") {
+          const back = await sb.from("documents").update({ status: "sent" }).eq("id", id).eq("type", "quote").eq("status", "expired").select("id");
+          if (back.error || !back.data?.length) await createAdminClient().from("documents").update({ status: "sent" }).eq("id", id).eq("type", "quote").eq("status", "expired");
+        }
+        result = "saved";
+      }
+    }
+  }
+  revalidatePath(`/app/documents/${id}`);
+  revalidatePath("/app/documents");
+  revalidatePath("/app");
+  redirect(`/app/documents/${id}?expiry=${result}`);
+}
