@@ -24,6 +24,7 @@ import AnswerBar, { DECLINE_REASONS } from "./AnswerBar";
 import { ItemName, ScopeList } from "@/components/DocText";
 import { notifySnoozed, snoozeDate } from "@/lib/snooze";
 import { validLabel } from "@/lib/held";
+import RateYeboClient from "@/components/RateYeboClient";
 import { southAfricaDate } from "@/lib/time";
 
 type Line = { description: string; quantity: number; unit_price_cents: number; line_total_cents: number; option_key?: string | null };
@@ -600,6 +601,7 @@ export default async function PublicDocument({ params, searchParams }: { params:
             <p className="text-sm"><b className="block">Scan to open this on your phone</b><span className="text-ink/55">Reference {d.number}</span></p>
           </section>
 
+          {d.status !== "draft" && <RateYeboClient documentId={d.id} token={token} color={color} />}
           {canAnswer && (
             <AnswerBar
               action={answer}

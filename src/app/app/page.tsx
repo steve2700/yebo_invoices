@@ -17,6 +17,7 @@ import { entitlement } from "@/lib/subscription";
 import { change, nextMove, thoughtFor, winRate } from "@/lib/insights";
 import type { ScoreboardData } from "./Scoreboard";
 import { currentNews } from "@/lib/whats-new";
+import RateYeboOwner from "@/components/RateYeboOwner";
 
 type DocumentRow = {
   id: string;
@@ -361,6 +362,7 @@ export default async function Dashboard() {
           <div className="[&>section]:mb-0 empty:hidden">
             <InstantPayCard />
           </div>
+          <RateYeboOwner />
         </>
       }
     />
