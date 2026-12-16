@@ -5,6 +5,7 @@ import { hasAccess } from "@/lib/access";
 import { loadSubscription } from "@/lib/subscription";
 import { confirmPaystackReturn } from "@/lib/paystack-billing";
 import Refresher from "./Refresher";
+import { PLANS, isPlanId } from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,12 @@ export default async function SubscribeDone({ searchParams }: { searchParams: Pr
   }
 
   const sub = await loadSubscription(supabase);
-  if (hasAccess(sub)) redirect(onboarding ? "/app/onboarding/welcome" : "/app?subscribed=1");
+  if (hasAccess(sub)) {
+    // Tells Google Analytics about the payment once (plan, price and payment reference only).
+    const planId = String((sub as { plan?: unknown } | null)?.plan ?? "");
+    const paidTag = ref && isPlanId(planId) ? `paid=${planId}&v=${PLANS[planId].priceRand}&tx=${encodeURIComponent(ref)}` : "";
+    redirect(onboarding ? `/app/onboarding/welcome${paidTag ? "?" + paidTag : ""}` : `/app?subscribed=1${paidTag ? "&" + paidTag : ""}`);
+  }
 
   return (
     <main className="grid min-h-[70vh] place-items-center px-5 py-12">

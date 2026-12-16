@@ -44,7 +44,7 @@ async function saveBusiness(formData: FormData) {
     console.error("[onboarding] could not create business:", error);
     return fail("We could not save your business details. Please check them and try again.");
   }
-  redirect("/app/onboarding/look");
+  redirect("/app/onboarding/look?joined=1");
 }
 
 export default async function Onboarding({ searchParams }: { searchParams: Promise<{ error?: string; edit?: string }> }) {
