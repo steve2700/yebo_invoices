@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { billingEnforced, hasAccess } from "@/lib/access";
 
 // Pages anyone signed in can open without a paid plan, so they can set up, subscribe, and manage or cancel their plan.
-const OPEN_WITHOUT_A_PLAN = ["/app/subscribe", "/app/settings", "/app/onboarding"];
+const OPEN_WITHOUT_A_PLAN = ["/app/subscribe", "/app/settings", "/app/onboarding", "/app/wrapped"];
 
 export async function middleware(req: NextRequest) {
   const pathname = req.nextUrl.pathname;
