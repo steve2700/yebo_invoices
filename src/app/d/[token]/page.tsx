@@ -251,11 +251,11 @@ export default async function PublicDocument({ params, searchParams }: { params:
             <h1 className="mt-2 max-w-2xl text-3xl font-black leading-tight tracking-tight sm:text-4xl">{d.title || (isQuote ? "A clear plan for your project" : label)}</h1>
             <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.14em] opacity-75">{isQuote ? "Estimated total" : d.status === "paid" ? "Total paid" : unpaidInvoice && heroPaid > 0 ? "Balance due" : "Amount due"}</p>
+                <p className="text-xs font-bold uppercase tracking-[0.14em] opacity-75">{isQuote ? (d.status === "paid" ? "Total paid" : "Estimated total") : d.status === "paid" ? "Total paid" : unpaidInvoice && heroPaid > 0 ? "Balance due" : "Amount due"}</p>
                 <p className="mt-1 text-4xl font-black tracking-tight sm:text-5xl">{showOptionCards && optionCards.length > 1 && <span className="mr-2 text-lg font-bold opacity-75">From</span>}{formatRand(unpaidInvoice && heroPaid > 0 ? invoiceBalance : d.total_cents)}</p>
                 {unpaidInvoice && heroPaid > 0 && <p className="mt-1 text-sm font-semibold opacity-80">{formatRand(d.total_cents)} total, {formatRand(heroPaid)} already paid</p>}
               </div>
-              <p className="rounded-full px-3 py-1.5 text-xs font-bold" style={soft}>{isQuote ? validLabel(d.expiry_date, southAfricaDate()) : d.status === "paid" ? "Paid in full" : `Due ${formatDate(d.due_date)}`}</p>
+              <p className="rounded-full px-3 py-1.5 text-xs font-bold" style={soft}>{isQuote ? (d.status === "paid" ? "Paid in full" : validLabel(d.expiry_date, southAfricaDate())) : d.status === "paid" ? "Paid in full" : `Due ${formatDate(d.due_date)}`}</p>
             </div>
           </div>
         </div>

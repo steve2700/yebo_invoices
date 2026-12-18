@@ -212,6 +212,43 @@ export async function convertToInvoice(fd: FormData) {
 }
 
 // The owner confirms the deposit has reached their bank (or was paid in cash).
+// Money that reached the owner outside Yebo (EFT or cash): the whole balance or any part of it.
+// A quote that is paid in full is marked paid, so it needs no invoice and stops showing as "said yes, no invoice yet".
+export async function recordPayment(fd: FormData) {
+  const id = String(fd.get("id"));
+  const method = fd.get("method") === "cash" ? "cash" : "eft";
+  const sb = await createClient();
+  const { data: doc } = await sb.from("documents").select("total_cents,type,status,payment_plan,deposit_percent").eq("id", id).single();
+  const open = doc && ((doc.type === "invoice" && ["sent", "viewed", "partially_paid"].includes(doc.status)) || (doc.type === "quote" && doc.status === "accepted"));
+  if (!doc || !open) redirect(`/app/documents/${id}`);
+  const { data: pays } = await sb.from("payments").select("amount_cents").eq("document_id", id);
+  const balance = Number(doc.total_cents) - (pays ?? []).reduce((a, p) => a + Number(p.amount_cents), 0);
+  if (balance <= 0) redirect(`/app/documents/${id}`);
+  let text = String(fd.get("amount") ?? "").replace(/[^\d.,]/g, "");
+  if (text.includes(".") && text.includes(",")) text = text.replace(/,/g, "");
+  else text = text.replace(",", ".");
+  // One tap records what is due now: the deposit while it is still owing on a quote, otherwise the whole balance.
+  const depositLeft = doc.type === "quote" ? depositCents(doc) - (Number(doc.total_cents) - balance) : 0;
+  const oneTap = depositLeft > 0 ? depositLeft : balance;
+  const typed = text ? Math.round(parseFloat(text) * 100) : oneTap;
+  if (!Number.isFinite(typed) || typed <= 0) redirect(`/app/documents/${id}`);
+  const amount = Math.min(typed, balance);
+  const covered = amount >= balance;
+  // The payment is the money record. If it fails we stop and never touch the status.
+  const { data: payRow, error: payError } = await sb.from("payments").insert({ document_id: id, amount_cents: amount, method }).select("id").single();
+  if (payError) throw new Error(`Could not record the payment: ${payError.message}`);
+  const newStatus = covered ? "paid" : doc.type === "invoice" ? "partially_paid" : null;
+  if (newStatus && newStatus !== doc.status) {
+    const { error: statusError } = await sb.from("documents").update({ status: newStatus }).eq("id", id);
+    if (statusError) throw new Error(`Payment saved but the status update failed: ${statusError.message}`);
+  }
+  await logEvent(sb, id, "paid");
+  await sendPaymentReceipt(id, amount, method, String(payRow?.id ?? Date.now()));
+  revalidatePath(`/app/documents/${id}`);
+  revalidatePath("/app");
+  redirect(`/app/documents/${id}`);
+}
+
 export async function markDepositReceived(fd: FormData) {
   const id = String(fd.get("id"));
   const method = fd.get("method") === "cash" ? "cash" : "eft";

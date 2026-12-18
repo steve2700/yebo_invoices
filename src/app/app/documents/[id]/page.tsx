@@ -15,7 +15,7 @@ import AiMessageComposer from "../AiMessageComposer";
 import SendEmailCard from "../SendEmailCard";
 import CreditNoteCard from "../CreditNoteCard";
 import ConfirmForm from "../ConfirmForm";
-import { convertToInvoice, deleteDraft, duplicateDocument, markDepositReceived, markPaid, reopenQuote, sendDraft, startRecurring, stopRecurring, deletePhoto } from "../actions";
+import { convertToInvoice, deleteDraft, duplicateDocument, markDepositReceived, markPaid, recordPayment, reopenQuote, sendDraft, startRecurring, stopRecurring, deletePhoto } from "../actions";
 import { changeDueDate, changeExpiry, extendQuote, reviseQuote } from "../revise-actions";
 import { ordinal } from "@/lib/recurring";
 import { viewDetail } from "@/lib/view-time";
@@ -220,6 +220,9 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const depositOutstanding = Math.max(depositDue - amountPaid, 0);
   const depositClaimed = depositOutstanding > 0 && (events ?? []).some((event) => event.type === "deposit_claimed");
 
+  const canRecordPayment = waitingOnPayment || (isQuote && d.status === "accepted" && balanceDue > 0);
+  const recordDefault = isQuote && depositOutstanding > 0 ? depositOutstanding : balanceDue;
+  const recordClaimed = depositClaimed || invoiceClaimed;
   const reminderMsg = [
     `Hi ${first},`,
     `A friendly reminder from ${biz?.name ?? "our team"} that invoice ${d.number} has an outstanding balance of ${formatRand(balanceDue)}.`,
@@ -241,7 +244,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   if (isDraft) next = { tone: "go", title: `Next step: send it to ${first}`, text: `Your ${kind} is saved as a draft and ${first} cannot see it yet. Email it or send it on WhatsApp below.` };
   else if (d.status === "accepted" && depositClaimed) next = { tone: "go", title: `${first} says the deposit is paid`, text: `Check your bank for ${formatRand(depositOutstanding)} with the reference ${d.number}. When it has arrived, tap "Deposit received" below.` };
   else if (d.status === "accepted" && depositOutstanding > 0) next = { tone: "wait", title: `${first} said yes. Waiting for the ${formatRand(depositOutstanding)} deposit`, text: "They can pay it from the quote page, online or by EFT. You will get an email the moment they do. If they paid you another way, record it below." };
-  else if (d.status === "accepted" && depositDue > 0) next = { tone: "go", title: `${first} said yes and the deposit is in`, text: "Create the invoice below. The deposit is credited to it automatically, so your client only pays the balance." };
+  else if (d.status === "accepted" && depositDue > 0) next = { tone: "go", title: `${first} said yes and the deposit is in`, text: "Create the invoice below. The deposit is credited to it automatically, so your client only pays the balance. If they pay the rest without an invoice, record it in the box above." };
   else if (d.status === "accepted") next = { tone: "go", title: `${first} said yes!`, text: "Turn this accepted quote into an invoice in one tap. The job details carry over, so there is no retyping." };
   else if (d.status === "declined") next = { tone: "stop", title: `${first} declined this quote`, text: "A friendly message asking what they would like changed can win it back. You can also duplicate it, adjust it and send a new one." };
   else if (d.status === "paid" && !isQuote && creditedCents > 0 && amountPaid - creditedCents <= 0) next = { tone: "done", title: "Settled by credit note", text: "This invoice was fully credited, so nothing is owed and no payment came in." };
@@ -273,6 +276,44 @@ export default async function DocumentPage({ params, searchParams }: { params: P
         <p className="mt-1 text-sm leading-6 text-ink/70">{next.text}</p>
         {viewsText && !isDraft && <p className="mt-2 inline-flex rounded-full bg-ink/5 px-3 py-1 text-xs font-bold text-ink/70">👀 {viewsText}</p>}
       </div>
+
+      {canRecordPayment && (
+        <section aria-labelledby="record-payment" className="mt-6 rounded-2xl border-2 border-yebo/40 bg-white p-5 shadow-sm">
+          <div className="flex items-start gap-3">
+            <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-lime/40 text-xl">💰</span>
+            <div>
+              <h2 id="record-payment" className="font-extrabold text-ink">{isQuote && depositOutstanding > 0 ? "Deposit received?" : `Did ${first} pay you outside Yebo?`}</h2>
+              <p className="mt-1 text-sm leading-6 text-ink/65">
+                {recordClaimed ? `${first} says they have paid. ` : ""}One tap records <b>{formatRand(recordDefault)}</b>. {isQuote ? "No invoice needed. Once the quote is paid in full, it is done." : "Payments made on the client page are recorded for you automatically."}
+              </p>
+            </div>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <form action={recordPayment}>
+              <input type="hidden" name="id" value={d.id} /><input type="hidden" name="method" value="eft" />
+              <SubmitButton pendingLabel="Recording payment…" className={btnPrimary}>They paid by EFT</SubmitButton>
+            </form>
+            <form action={recordPayment}>
+              <input type="hidden" name="id" value={d.id} /><input type="hidden" name="method" value="cash" />
+              <SubmitButton pendingLabel="Recording payment…" className={btnOutline}>They paid cash</SubmitButton>
+            </form>
+          </div>
+          <details className="mt-3">
+            <summary className="cursor-pointer text-sm font-bold text-ink/55 underline underline-offset-2">Paid a different amount?</summary>
+            <form action={recordPayment} className="mt-3">
+              <input type="hidden" name="id" value={d.id} />
+              <label htmlFor="pay-amount" className="block text-xs font-extrabold uppercase tracking-[0.12em] text-ink/55">Amount received (R)</label>
+              <input id="pay-amount" name="amount" inputMode="decimal" autoComplete="off" placeholder="For example 2500" className="mt-1 min-h-12 w-full rounded-xl border-2 border-ink/15 px-4 text-lg font-extrabold text-ink focus-visible:border-yebo focus-visible:outline-none" />
+              <fieldset className="mt-3 flex flex-wrap gap-2">
+                <legend className="sr-only">How were you paid?</legend>
+                <label className="cursor-pointer"><input type="radio" name="method" value="eft" defaultChecked className="peer sr-only" /><span className="inline-flex min-h-11 items-center rounded-xl border-2 border-ink/15 px-5 text-sm font-bold text-ink peer-checked:border-yebo peer-checked:bg-lime/40">EFT</span></label>
+                <label className="cursor-pointer"><input type="radio" name="method" value="cash" className="peer sr-only" /><span className="inline-flex min-h-11 items-center rounded-xl border-2 border-ink/15 px-5 text-sm font-bold text-ink peer-checked:border-yebo peer-checked:bg-lime/40">Cash</span></label>
+              </fieldset>
+              <SubmitButton pendingLabel="Recording payment…" className={`${btnOutline} mt-3`}>Record this amount</SubmitButton>
+            </form>
+          </details>
+        </section>
+      )}
 
       {/* ---------- 1. SEND ---------- */}
       <Section title={isDraft ? `1 · Send the ${kind} to ${first}` : `Send the ${kind} again`} hint="Pick whichever way suits your client. Both take one tap.">
@@ -531,22 +572,6 @@ export default async function DocumentPage({ params, searchParams }: { params: P
       )}
       {(d.status === "accepted" && isQuote) || waitingOnQuote || waitingOnPayment ? (
         <Section title="What to do next">
-          {isQuote && d.status === "accepted" && depositOutstanding > 0 && (
-            <ActionCard
-              icon="💰"
-              title={`Deposit: ${formatRand(depositOutstanding)} still to come`}
-              description={`${depositClaimed ? `${first} says they have paid. ` : ""}Payments made online on the quote page are recorded for you automatically. If the deposit reached your bank or you were paid cash, record it here.`}
-            >
-              <form action={markDepositReceived}>
-                <input type="hidden" name="id" value={d.id} /><input type="hidden" name="method" value="eft" />
-                <SubmitButton pendingLabel="Recording deposit…" className={btnPrimary}>Deposit received (EFT)</SubmitButton>
-              </form>
-              <form action={markDepositReceived}>
-                <input type="hidden" name="id" value={d.id} /><input type="hidden" name="method" value="cash" />
-                <SubmitButton pendingLabel="Recording deposit…" className={btnOutline}>Paid cash</SubmitButton>
-              </form>
-            </ActionCard>
-          )}
 
           {isQuote && d.status === "accepted" && (
             <ActionCard icon="🧾" title="Create the invoice" description="Makes an invoice from this accepted quote and sends it to the same client page. The job details carry over, so there is no retyping.">
@@ -592,20 +617,6 @@ export default async function DocumentPage({ params, searchParams }: { params: P
                 </div>
               </ActionCard>
               )}
-              <ActionCard
-                icon="💰"
-                title="Did they pay you outside Yebo?"
-                description="If the client paid by EFT or cash, record it here so your dashboard and targets stay right. Payments made on the client page are recorded for you automatically."
-              >
-                <form action={markPaid}>
-                  <input type="hidden" name="id" value={d.id} /><input type="hidden" name="method" value="eft" />
-                  <SubmitButton pendingLabel="Recording payment…" className={btnPrimary}>They paid by EFT</SubmitButton>
-                </form>
-                <form action={markPaid}>
-                  <input type="hidden" name="id" value={d.id} /><input type="hidden" name="method" value="cash" />
-                  <SubmitButton pendingLabel="Recording payment…" className={btnOutline}>They paid cash</SubmitButton>
-                </form>
-              </ActionCard>
             </>
           )}
         </Section>
