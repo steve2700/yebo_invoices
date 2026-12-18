@@ -354,11 +354,15 @@ export default async function Dashboard() {
       nudges={
         <>
           <WrappedCard />
-          <WeeklyCard />
           <div className="-mx-4 -mt-4 empty:hidden sm:-mx-6 lg:-mx-8">
             <RemindersReady />
             <RequestsReady />
           </div>
+        </>
+      }
+      extras={
+        <>
+          <WeeklyCard />
           <div className="[&>section]:mb-0 empty:hidden">
             <InstantPayCard />
           </div>

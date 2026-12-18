@@ -53,7 +53,7 @@ export default async function MoneyReady() {
       }
     }
     if (!items.length) return null;
-    const shown = items.slice(0, 5);
+    const shown = items.slice(0, 3);
     return (
       <div className="bg-paper px-4 pt-4 sm:px-6 lg:px-8">
         <section aria-label="After the yes" className="mx-auto max-w-6xl rounded-2xl border border-orange/40 bg-white p-4">

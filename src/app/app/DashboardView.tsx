@@ -59,6 +59,8 @@ type DashboardViewProps = {
   news: NewsItem[];
   // Reminders, quote requests and site visits: shown under "Do this next" so they never push it down.
   nudges?: React.ReactNode;
+  // Weekly report, Instant Pay and the rating card: kept inside the collapsed "More" box.
+  extras?: React.ReactNode;
 };
 
 const actionStyle = {
@@ -234,6 +236,7 @@ export default function DashboardView({
   yes,
   news,
   nudges,
+  extras,
 }: DashboardViewProps) {
   return (
     <main className="min-h-full bg-paper px-4 pb-10 pt-6 text-ink sm:px-6 sm:pt-8 lg:px-8 lg:pt-10">
@@ -276,8 +279,6 @@ export default function DashboardView({
           </section>
         )}
 
-        {hasAnyDocs && <WhatsNew items={news} />}
-
         {recentPayments.length > 0 && (
           <section aria-labelledby="paid-heading" className="pop-in rounded-3xl border border-lime/70 bg-lime/20 p-4 sm:p-6">
             <PaymentConfetti ids={recentPayments.map((p) => p.id)} />
@@ -313,7 +314,47 @@ export default function DashboardView({
 
         {nudges}
 
-        <MonthlyTargets stats={monthly} />
+          <section aria-labelledby="attention-heading" style={{ "--d": ".3s" } as React.CSSProperties} className="fade-up min-w-0 rounded-3xl border border-ink/10 bg-white p-4 shadow-[0_12px_40px_-32px_rgba(17,45,35,.45)] sm:p-6">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-yebo">Your next steps</p>
+                <h2 id="attention-heading" className="mt-1.5 text-xl font-extrabold tracking-tight text-ink sm:text-2xl">Needs your attention</h2>
+              </div>
+              <Link href="/app/documents" className="rounded-full px-3 py-2 text-xs font-bold text-yebo transition hover:bg-yebo-chalk focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yebo">
+                All documents <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+
+            {actionItems.length ? (
+              <>
+              <ul className="mt-5 flex flex-col gap-2.5">
+                {actionItems.slice(0, 4).map((item, i) => <AttentionRow key={item.id} item={item} index={i} />)}
+              </ul>
+              {actionItems.length > 4 && (
+                <p className="mt-3 text-xs font-semibold text-ink/55">And {actionItems.length - 4} more in <Link href="/app/documents" className="underline underline-offset-2">All documents</Link>.</p>
+              )}
+              </>
+            ) : (
+              <div className="mt-5 flex min-h-40 items-center justify-between gap-3 overflow-hidden rounded-2xl bg-yebo-chalk/60 px-4 py-4 sm:min-h-48 sm:px-6">
+                <div className="max-w-sm">
+                  <span className="inline-flex rounded-full bg-lime px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.13em] text-ink">All clear</span>
+                  <p className="mt-3 text-base font-extrabold tracking-tight text-ink sm:text-lg">Nothing needs a follow-up.</p>
+                  <p className="mt-1 text-xs leading-5 text-ink/55 sm:text-sm">Your latest quotes and invoices are up to date. Start the next job with a clear quote.</p>
+                  <Link href="/app/quotes/new" className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-yebo hover:text-yebo-deep">
+                    Create a quote <span aria-hidden="true">→</span>
+                  </Link>
+                </div>
+                <Image
+                  src="/yebo-dashboard-art.png"
+                  alt=""
+                  width={128}
+                  height={192}
+                  sizes="128px"
+                  className="hidden h-36 w-24 shrink-0 object-contain sm:block"
+                />
+              </div>
+            )}
+          </section>
 
         <section aria-label="Business overview" className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
           <MetricCard
@@ -338,46 +379,17 @@ export default function DashboardView({
           />
         </section>
 
-        {hasAnyDocs && <Scoreboard data={scoreboard} />}
+        <MonthlyTargets stats={monthly} />
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(17rem,.75fr)] lg:gap-5">
-          <section aria-labelledby="attention-heading" style={{ "--d": ".3s" } as React.CSSProperties} className="fade-up min-w-0 rounded-3xl border border-ink/10 bg-white p-4 shadow-[0_12px_40px_-32px_rgba(17,45,35,.45)] sm:p-6">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-yebo">Your next steps</p>
-                <h2 id="attention-heading" className="mt-1.5 text-xl font-extrabold tracking-tight text-ink sm:text-2xl">Needs your attention</h2>
-              </div>
-              <Link href="/app/documents" className="rounded-full px-3 py-2 text-xs font-bold text-yebo transition hover:bg-yebo-chalk focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yebo">
-                All documents <span aria-hidden="true">→</span>
-              </Link>
-            </div>
-
-            {actionItems.length ? (
-              <ul className="mt-5 flex flex-col gap-2.5">
-                {actionItems.map((item, i) => <AttentionRow key={item.id} item={item} index={i} />)}
-              </ul>
-            ) : (
-              <div className="mt-5 flex min-h-40 items-center justify-between gap-3 overflow-hidden rounded-2xl bg-yebo-chalk/60 px-4 py-4 sm:min-h-48 sm:px-6">
-                <div className="max-w-sm">
-                  <span className="inline-flex rounded-full bg-lime px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.13em] text-ink">All clear</span>
-                  <p className="mt-3 text-base font-extrabold tracking-tight text-ink sm:text-lg">Nothing needs a follow-up.</p>
-                  <p className="mt-1 text-xs leading-5 text-ink/55 sm:text-sm">Your latest quotes and invoices are up to date. Start the next job with a clear quote.</p>
-                  <Link href="/app/quotes/new" className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-yebo hover:text-yebo-deep">
-                    Create a quote <span aria-hidden="true">→</span>
-                  </Link>
-                </div>
-                <Image
-                  src="/yebo-dashboard-art.png"
-                  alt=""
-                  width={128}
-                  height={192}
-                  sizes="128px"
-                  className="hidden h-36 w-24 shrink-0 object-contain sm:block"
-                />
-              </div>
-            )}
-          </section>
-
+        <details className="group fade-up rounded-3xl border border-ink/10 bg-white shadow-[0_8px_30px_-24px_rgba(17,45,35,.35)]">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-sm font-extrabold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yebo [&::-webkit-details-marker]:hidden">
+            <span>More: your numbers and tips</span>
+            <span aria-hidden="true" className="text-ink/45 transition group-open:rotate-180">▾</span>
+          </summary>
+          <div className="flex flex-col gap-6 border-t border-ink/10 bg-paper/60 p-4 sm:p-6">
+            {hasAnyDocs && <WhatsNew items={news} />}
+            {extras}
+            {hasAnyDocs && <Scoreboard data={scoreboard} />}
           <section aria-labelledby="pipeline-heading" style={{ "--d": ".4s" } as React.CSSProperties} className="fade-up rounded-3xl border border-ink/10 bg-white p-4 shadow-[0_12px_40px_-32px_rgba(17,45,35,.45)] sm:p-6">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-orange">Quote pipeline</p>
             <h2 id="pipeline-heading" className="mt-1.5 text-xl font-extrabold tracking-tight text-ink sm:text-2xl">Keep work moving</h2>
@@ -392,7 +404,8 @@ export default function DashboardView({
               Review your documents <span aria-hidden="true">→</span>
             </Link>
           </section>
-        </div>
+          </div>
+        </details>
       </div>
     </main>
   );
