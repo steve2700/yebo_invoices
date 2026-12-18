@@ -15,6 +15,10 @@
     {
       "path": "/api/cron/monthly",
       "schedule": "0 13 28-31 * *"
+    },
+    {
+      "path": "/api/cron/payment-check",
+      "schedule": "30 5 * * *"
     }
   ]
 }

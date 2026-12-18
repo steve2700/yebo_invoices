@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import RemindersReady from "./RemindersReady";
 import RequestsReady from "./RequestsReady";
+import PaymentCheck from "./PaymentCheck";
 import InstantPayCard from "./InstantPayCard";
 import WeeklyCard from "./WeeklyCard";
 import WrappedCard from "./WrappedCard";
@@ -357,6 +358,7 @@ export default async function Dashboard() {
           <div className="-mx-4 -mt-4 empty:hidden sm:-mx-6 lg:-mx-8">
             <RemindersReady />
             <RequestsReady />
+            <PaymentCheck />
           </div>
         </>
       }

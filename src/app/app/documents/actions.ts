@@ -242,11 +242,14 @@ export async function recordPayment(fd: FormData) {
     const { error: statusError } = await sb.from("documents").update({ status: newStatus }).eq("id", id);
     if (statusError) throw new Error(`Payment saved but the status update failed: ${statusError.message}`);
   }
+  // The events table only lets the owner add a few event types, so "accepted" is added with the admin client (the owner was already checked above).
+  if (doc.type === "quote" && wasOpen !== "accepted") { try { await createAdminClient().from("events").insert({ document_id: id, type: "accepted" }); } catch (e) { console.error("[payment] could not record accepted:", e); } }
   await logEvent(sb, id, "paid");
   await sendPaymentReceipt(id, amount, method, String(payRow?.id ?? Date.now()));
   revalidatePath(`/app/documents/${id}`);
   revalidatePath("/app");
-  redirect(`/app/documents/${id}`);
+  const back = String(fd.get("back") ?? "");
+  redirect(back === "/app" ? "/app" : `/app/documents/${id}`);
 }
 
 export async function markDepositReceived(fd: FormData) {
