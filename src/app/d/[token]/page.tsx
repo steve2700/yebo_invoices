@@ -183,6 +183,8 @@ export default async function PublicDocument({ params, searchParams }: { params:
 
   const invoiceBalance = Math.max(Number(d.total_cents) - Number(data.paid_cents ?? 0), 0);
   const heroPaid = Math.min(Number(data.paid_cents ?? 0), Number(d.total_cents));
+  // An accepted quote that has had some money paid but not all of it (deposit, part payments).
+  const quotePart = isQuote && d.status === "accepted" && heroPaid > 0 && invoiceBalance > 0;
   const invoiceClaimed = unpaidInvoice && Boolean(data.deposit_claimed_at);
 
   async function promise(formData: FormData) {
@@ -251,11 +253,11 @@ export default async function PublicDocument({ params, searchParams }: { params:
             <h1 className="mt-2 max-w-2xl text-3xl font-black leading-tight tracking-tight sm:text-4xl">{d.title || (isQuote ? "A clear plan for your project" : label)}</h1>
             <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.14em] opacity-75">{isQuote ? (d.status === "paid" ? "Total paid" : "Estimated total") : d.status === "paid" ? "Total paid" : unpaidInvoice && heroPaid > 0 ? "Balance due" : "Amount due"}</p>
-                <p className="mt-1 text-4xl font-black tracking-tight sm:text-5xl">{showOptionCards && optionCards.length > 1 && <span className="mr-2 text-lg font-bold opacity-75">From</span>}{formatRand(unpaidInvoice && heroPaid > 0 ? invoiceBalance : d.total_cents)}</p>
-                {unpaidInvoice && heroPaid > 0 && <p className="mt-1 text-sm font-semibold opacity-80">{formatRand(d.total_cents)} total, {formatRand(heroPaid)} already paid</p>}
+                <p className="text-xs font-bold uppercase tracking-[0.14em] opacity-75">{isQuote ? (d.status === "paid" ? "Total paid" : quotePart ? "Balance still to pay" : "Estimated total") : d.status === "paid" ? "Total paid" : unpaidInvoice && heroPaid > 0 ? "Balance due" : "Amount due"}</p>
+                <p className="mt-1 text-4xl font-black tracking-tight sm:text-5xl">{showOptionCards && optionCards.length > 1 && <span className="mr-2 text-lg font-bold opacity-75">From</span>}{formatRand((unpaidInvoice || quotePart) && heroPaid > 0 ? invoiceBalance : d.total_cents)}</p>
+                {(unpaidInvoice || quotePart) && heroPaid > 0 && <p className="mt-1 text-sm font-semibold opacity-80">{formatRand(d.total_cents)} total, {formatRand(heroPaid)} already paid</p>}
               </div>
-              <p className="rounded-full px-3 py-1.5 text-xs font-bold" style={soft}>{isQuote ? (d.status === "paid" ? "Paid in full" : validLabel(d.expiry_date, southAfricaDate())) : d.status === "paid" ? "Paid in full" : `Due ${formatDate(d.due_date)}`}</p>
+              <p className="rounded-full px-3 py-1.5 text-xs font-bold" style={soft}>{isQuote ? (d.status === "paid" ? "Paid in full" : quotePart ? "Part paid" : d.status === "accepted" ? "Accepted" : validLabel(d.expiry_date, southAfricaDate())) : d.status === "paid" ? "Paid in full" : `Due ${formatDate(d.due_date)}`}</p>
             </div>
           </div>
         </div>
@@ -291,17 +293,24 @@ export default async function PublicDocument({ params, searchParams }: { params:
           )}
           {d.status === "paid" && (
             <div className="mb-5 rounded-2xl bg-lime p-3 text-center">
-              <p className="font-black">Paid. Thank you!</p>
+              <p className="font-black">{isQuote ? `Fully paid. Thank you for trusting ${b.name}!` : "Paid. Thank you!"}</p>
+              {isQuote && <p className="mt-0.5 text-sm font-semibold">{formatRand(d.total_cents)} received. There is nothing more to pay.</p>}
               {!isQuote && (
                 <a href={waLink(null, shareMessage)} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-10 items-center rounded-full bg-white/70 px-4 text-sm font-bold">
                   Share receipt on WhatsApp
                 </a>
               )}
-              {!isQuote && googleUrl && (
+              {googleUrl && (
                 <a href={googleUrl} target="_blank" rel="noopener noreferrer" className="mt-2 ml-2 inline-flex min-h-10 items-center rounded-full bg-white/70 px-4 text-sm font-bold">
                   Happy with the service? Leave a review
                 </a>
               )}
+            </div>
+          )}
+          {quotePart && (
+            <div role="status" className="mb-5 rounded-2xl bg-lime/60 p-3 text-center">
+              <p className="font-black">Thank you, {formatRand(heroPaid)} received.</p>
+              <p className="mt-0.5 text-sm font-semibold">{formatRand(invoiceBalance)} still to pay.</p>
             </div>
           )}
           {undo === "sign" && <p role="alert" className="mb-5 rounded-2xl bg-orange/15 p-3 text-center text-sm font-bold">Please type your full name to accept the quote.</p>}
@@ -418,7 +427,7 @@ export default async function PublicDocument({ params, searchParams }: { params:
                   <div className="flex justify-between py-1 text-ink/55"><span>Subtotal</span><span>{formatRand(d.subtotal_cents)}</span></div>
                   <div className="flex justify-between py-1 text-ink/55"><span>VAT</span><span>{b.vat_registered ? formatRand(d.vat_cents) : "Not applicable"}</span></div>
                   <div className="mt-2 flex justify-between rounded-xl px-3 py-3 text-lg font-black" style={{ background: `${color}12` }}><span>Total</span><span style={{ color }}>{formatRand(d.total_cents)}</span></div>
-                  {unpaidInvoice && heroPaid > 0 && creditedTotal === 0 && (
+                  {(unpaidInvoice || quotePart) && heroPaid > 0 && creditedTotal === 0 && (
                     <>
                       <div className="flex justify-between px-3 py-1 text-ink/70"><span>Already paid</span><span>-{formatRand(heroPaid)}</span></div>
                       <div className="flex justify-between px-3 py-1 font-black"><span>Balance due</span><span>{formatRand(invoiceBalance)}</span></div>
