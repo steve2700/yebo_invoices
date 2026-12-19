@@ -219,8 +219,9 @@ export async function recordPayment(fd: FormData) {
   const method = fd.get("method") === "cash" ? "cash" : "eft";
   const sb = await createClient();
   const { data: doc } = await sb.from("documents").select("total_cents,type,status,payment_plan,deposit_percent").eq("id", id).single();
-  const open = doc && ((doc.type === "invoice" && ["sent", "viewed", "partially_paid"].includes(doc.status)) || (doc.type === "quote" && doc.status === "accepted"));
+  const open = doc && ((doc.type === "invoice" && ["sent", "viewed", "partially_paid"].includes(doc.status)) || (doc.type === "quote" && ["sent", "viewed", "accepted"].includes(doc.status)));
   if (!doc || !open) redirect(`/app/documents/${id}`);
+  const wasOpen = doc.status;
   const { data: pays } = await sb.from("payments").select("amount_cents").eq("document_id", id);
   const balance = Number(doc.total_cents) - (pays ?? []).reduce((a, p) => a + Number(p.amount_cents), 0);
   if (balance <= 0) redirect(`/app/documents/${id}`);
@@ -237,7 +238,8 @@ export async function recordPayment(fd: FormData) {
   // The payment is the money record. If it fails we stop and never touch the status.
   const { data: payRow, error: payError } = await sb.from("payments").insert({ document_id: id, amount_cents: amount, method }).select("id").single();
   if (payError) throw new Error(`Could not record the payment: ${payError.message}`);
-  const newStatus = covered ? "paid" : doc.type === "invoice" ? "partially_paid" : null;
+  // Money in means the client said yes, even if they never tapped Accept.
+  const newStatus = covered ? "paid" : doc.type === "invoice" ? "partially_paid" : wasOpen !== "accepted" ? "accepted" : null;
   if (newStatus && newStatus !== doc.status) {
     const { error: statusError } = await sb.from("documents").update({ status: newStatus }).eq("id", id);
     if (statusError) throw new Error(`Payment saved but the status update failed: ${statusError.message}`);

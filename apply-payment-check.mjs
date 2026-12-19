@@ -18,7 +18,7 @@ for (const f of ["src/lib/payment-check.ts", "src/app/pay-check/route.ts", "src/
 }
 
 const actions = load("src/app/app/documents/actions.ts");
-if (!actions.s.includes("export async function recordPayment")) { console.error("Apply yebo-quote-payments-1218-c first (node apply-record-payment.mjs), then run this again."); process.exit(1); }
+if (!actions.s.includes("const wasOpen")) { console.error("Run  node apply-record-payment.mjs  first (the quote payments update), then run this again."); process.exit(1); }
 step(actions, "accepted event (admin)", 'type: "accepted" }); } catch', '  await logEvent(sb, id, "paid");\n  await sendPaymentReceipt(id, amount, method, String(payRow?.id ?? Date.now()));',
   '  // The events table only lets the owner add a few event types, so "accepted" is added with the admin client (the owner was already checked above).\n  if (doc.type === "quote" && wasOpen !== "accepted") { try { await createAdminClient().from("events").insert({ document_id: id, type: "accepted" }); } catch (e) { console.error("[payment] could not record accepted:", e); } }\n  await logEvent(sb, id, "paid");\n  await sendPaymentReceipt(id, amount, method, String(payRow?.id ?? Date.now()));');
 step(actions, "go back to Home", 'back === "/app"', '  revalidatePath("/app");\n  redirect(`/app/documents/${id}`);\n}\n\nexport async function markDepositReceived',

@@ -220,8 +220,9 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const depositOutstanding = Math.max(depositDue - amountPaid, 0);
   const depositClaimed = depositOutstanding > 0 && (events ?? []).some((event) => event.type === "deposit_claimed");
 
-  const canRecordPayment = waitingOnPayment || (isQuote && d.status === "accepted" && balanceDue > 0);
-  const recordDefault = isQuote && depositOutstanding > 0 ? depositOutstanding : balanceDue;
+  const quoteDepositLeft = isQuote ? Math.max(depositCents(d) - amountPaid, 0) : 0;
+  const canRecordPayment = waitingOnPayment || (isQuote && ["sent", "viewed", "accepted"].includes(d.status) && balanceDue > 0);
+  const recordDefault = quoteDepositLeft > 0 ? quoteDepositLeft : balanceDue;
   const recordClaimed = depositClaimed || invoiceClaimed;
   const reminderMsg = [
     `Hi ${first},`,
@@ -282,9 +283,9 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           <div className="flex items-start gap-3">
             <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-lime/40 text-xl">💰</span>
             <div>
-              <h2 id="record-payment" className="font-extrabold text-ink">{isQuote && depositOutstanding > 0 ? "Deposit received?" : `Did ${first} pay you outside Yebo?`}</h2>
+              <h2 id="record-payment" className="font-extrabold text-ink">{isQuote && quoteDepositLeft > 0 ? "Deposit received?" : `Did ${first} pay you outside Yebo?`}</h2>
               <p className="mt-1 text-sm leading-6 text-ink/65">
-                {recordClaimed ? `${first} says they have paid. ` : ""}One tap records <b>{formatRand(recordDefault)}</b>. {isQuote ? "No invoice needed. Once the quote is paid in full, it is done." : "Payments made on the client page are recorded for you automatically."}
+                {recordClaimed ? `${first} says they have paid. ` : ""}One tap records <b>{formatRand(recordDefault)}</b>. {isQuote ? (d.status === "accepted" ? "No invoice needed. Once the quote is paid in full, it is done." : "Recording it also marks the quote as accepted. No invoice needed.") : "Payments made on the client page are recorded for you automatically."}
               </p>
             </div>
           </div>

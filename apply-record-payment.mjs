@@ -36,7 +36,12 @@ function removeBetween(f, label, startStr, endStr) {
 
 // 1. The server action
 const actions = load("src/app/app/documents/actions.ts");
-if (actions.s.includes("const oneTap") === false) removeBetween(actions, "old recordPayment", "// Money that reached the owner outside Yebo", "export async function markDepositReceived");
+{
+  // Repair: an earlier version read doc.status before checking that doc exists.
+  const bad = "  const wasOpen = doc.status;\n  if (!doc || !open) redirect(`/app/documents/${id}`);";
+  if (actions.s.includes(bad)) { actions.s = actions.s.replace(bad, () => "  if (!doc || !open) redirect(`/app/documents/${id}`);\n  const wasOpen = doc.status;"); actions.changed = true; console.log("  repaired: wasOpen order"); }
+}
+if (actions.s.includes("const wasOpen") === false) removeBetween(actions, "old recordPayment", "// Money that reached the owner outside Yebo", "export async function markDepositReceived");
 step(actions, "action: recordPayment", "export async function recordPayment", "export async function markDepositReceived(fd: FormData) {",
 `// Money that reached the owner outside Yebo (EFT or cash): the whole balance or any part of it.
 // A quote that is paid in full is marked paid, so it needs no invoice and stops showing as "said yes, no invoice yet".
@@ -45,8 +50,9 @@ export async function recordPayment(fd: FormData) {
   const method = fd.get("method") === "cash" ? "cash" : "eft";
   const sb = await createClient();
   const { data: doc } = await sb.from("documents").select("total_cents,type,status,payment_plan,deposit_percent").eq("id", id).single();
-  const open = doc && ((doc.type === "invoice" && ["sent", "viewed", "partially_paid"].includes(doc.status)) || (doc.type === "quote" && doc.status === "accepted"));
+  const open = doc && ((doc.type === "invoice" && ["sent", "viewed", "partially_paid"].includes(doc.status)) || (doc.type === "quote" && ["sent", "viewed", "accepted"].includes(doc.status)));
   if (!doc || !open) redirect(\`/app/documents/\${id}\`);
+  const wasOpen = doc.status;
   const { data: pays } = await sb.from("payments").select("amount_cents").eq("document_id", id);
   const balance = Number(doc.total_cents) - (pays ?? []).reduce((a, p) => a + Number(p.amount_cents), 0);
   if (balance <= 0) redirect(\`/app/documents/\${id}\`);
@@ -63,7 +69,8 @@ export async function recordPayment(fd: FormData) {
   // The payment is the money record. If it fails we stop and never touch the status.
   const { data: payRow, error: payError } = await sb.from("payments").insert({ document_id: id, amount_cents: amount, method }).select("id").single();
   if (payError) throw new Error(\`Could not record the payment: \${payError.message}\`);
-  const newStatus = covered ? "paid" : doc.type === "invoice" ? "partially_paid" : null;
+  // Money in means the client said yes, even if they never tapped Accept.
+  const newStatus = covered ? "paid" : doc.type === "invoice" ? "partially_paid" : wasOpen !== "accepted" ? "accepted" : null;
   if (newStatus && newStatus !== doc.status) {
     const { error: statusError } = await sb.from("documents").update({ status: newStatus }).eq("id", id);
     if (statusError) throw new Error(\`Payment saved but the status update failed: \${statusError.message}\`);
@@ -81,21 +88,25 @@ save(actions);
 // 2. The owner's document page
 const page = load("src/app/app/documents/[id]/page.tsx");
 step(page, "page: import", "recordPayment, ", "markDepositReceived, markPaid, ", "markDepositReceived, markPaid, recordPayment, ");
-step(page, "page: values", "const canRecordPayment", "  const reminderMsg = [",
-`  const canRecordPayment = waitingOnPayment || (isQuote && d.status === "accepted" && balanceDue > 0);
-  const recordDefault = isQuote && depositOutstanding > 0 ? depositOutstanding : balanceDue;
+if (page.s.includes("const canRecordPayment") && !page.s.includes("quoteDepositLeft")) {
+  page.s = page.s.replace(/  const canRecordPayment = [^\n]*\n  const recordDefault = [^\n]*\n  const recordClaimed = [^\n]*\n/, () => ""); page.changed = true;
+}
+step(page, "page: values", "quoteDepositLeft", "  const reminderMsg = [",
+`  const quoteDepositLeft = isQuote ? Math.max(depositCents(d) - amountPaid, 0) : 0;
+  const canRecordPayment = waitingOnPayment || (isQuote && ["sent", "viewed", "accepted"].includes(d.status) && balanceDue > 0);
+  const recordDefault = quoteDepositLeft > 0 ? quoteDepositLeft : balanceDue;
   const recordClaimed = depositClaimed || invoiceClaimed;
   const reminderMsg = [`);
-if (page.s.includes("defaultValue={String(Number((recordDefault")) removeBetween(page, "old top box", "      {canRecordPayment && (\n        <section aria-labelledby=\"record-payment\"", "      {/* ---------- 1. SEND ---------- */}");
+if (page.s.includes("defaultValue={String(Number((recordDefault") || (page.s.includes('id="record-payment"') && !page.s.includes("Recording it also marks"))) removeBetween(page, "old top box", "      {canRecordPayment && (\n        <section aria-labelledby=\"record-payment\"", "      {/* ---------- 1. SEND ---------- */}");
 step(page, "page: buttons at the top", 'id="record-payment"', "      {/* ---------- 1. SEND ---------- */}",
 `      {canRecordPayment && (
         <section aria-labelledby="record-payment" className="mt-6 rounded-2xl border-2 border-yebo/40 bg-white p-5 shadow-sm">
           <div className="flex items-start gap-3">
             <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-lime/40 text-xl">💰</span>
             <div>
-              <h2 id="record-payment" className="font-extrabold text-ink">{isQuote && depositOutstanding > 0 ? "Deposit received?" : \`Did \${first} pay you outside Yebo?\`}</h2>
+              <h2 id="record-payment" className="font-extrabold text-ink">{isQuote && quoteDepositLeft > 0 ? "Deposit received?" : \`Did \${first} pay you outside Yebo?\`}</h2>
               <p className="mt-1 text-sm leading-6 text-ink/65">
-                {recordClaimed ? \`\${first} says they have paid. \` : ""}One tap records <b>{formatRand(recordDefault)}</b>. {isQuote ? "No invoice needed. Once the quote is paid in full, it is done." : "Payments made on the client page are recorded for you automatically."}
+                {recordClaimed ? \`\${first} says they have paid. \` : ""}One tap records <b>{formatRand(recordDefault)}</b>. {isQuote ? (d.status === "accepted" ? "No invoice needed. Once the quote is paid in full, it is done." : "Recording it also marks the quote as accepted. No invoice needed.") : "Payments made on the client page are recorded for you automatically."}
               </p>
             </div>
           </div>
