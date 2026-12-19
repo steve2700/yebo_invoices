@@ -153,7 +153,7 @@ export default async function Dashboard() {
   const documents = (documentData ?? []) as unknown as DocumentRow[];
   const convertedQuoteIds = new Set((conversionData ?? []).map((document) => document.source_quote_id));
   const invoiceIds = documents
-    .filter((document) => document.type === "invoice" && OPEN_STATUSES.includes(document.status))
+    .filter((document) => (document.type === "invoice" && OPEN_STATUSES.includes(document.status)) || (document.type === "quote" && document.status === "accepted"))
     .map((document) => document.id);
   let invoicePayments: { document_id: string; amount_cents: number }[] = [];
 
@@ -272,10 +272,10 @@ export default async function Dashboard() {
       type: "quote",
       number: document.number,
       clientName: clientName(document),
-      amountCents: Number(document.total_cents),
+      amountCents: (paidByInvoice.get(document.id) ?? 0) > 0 && balanceDue(document) > 0 ? balanceDue(document) : Number(document.total_cents),
       dueDate: null,
-      detail: "Your client accepted this quote",
-      badge: "Ready to invoice",
+      detail: (paidByInvoice.get(document.id) ?? 0) > 0 && balanceDue(document) > 0 ? `${formatRand(paidByInvoice.get(document.id) ?? 0)} of ${formatRand(Number(document.total_cents))} paid` : "Your client accepted this quote",
+      badge: (paidByInvoice.get(document.id) ?? 0) > 0 && balanceDue(document) > 0 ? "Part paid" : "Ready to invoice",
       kind: "ready",
       canRemind: false,
     })),

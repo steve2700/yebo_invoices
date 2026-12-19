@@ -159,6 +159,10 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const { data: creditRows } = d.type === "invoice" ? await sb.from("documents").select("id,number,total_cents,issue_date").eq("credit_for_id", id).order("created_at") : { data: null };
   const { data: creditedInvoice } = d.type === "credit_note" && d.credit_for_id ? await sb.from("documents").select("id,number,total_cents").eq("id", d.credit_for_id).maybeSingle() : { data: null };
   const ent = await entitlement(sb);
+  // The invoice a quote became, or the quote an invoice came from, so the two can be told apart and followed.
+  const { data: invoiceRows } = d.type === "quote" ? await sb.from("documents").select("id,number").eq("source_quote_id", id).order("created_at", { ascending: false }).limit(1) : { data: null };
+  const invoicedAs = (invoiceRows?.[0] as { id: string; number: string } | undefined) ?? null;
+  const { data: fromQuote } = d.type === "invoice" && d.source_quote_id ? await sb.from("documents").select("id,number").eq("id", d.source_quote_id).maybeSingle() : { data: null };
   const remindersAllowed = !ent.enforced || Boolean(ent.plan?.reminders);
 
   const isQuote = d.type === "quote";
@@ -221,7 +225,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const depositClaimed = depositOutstanding > 0 && (events ?? []).some((event) => event.type === "deposit_claimed");
 
   const quoteDepositLeft = isQuote ? Math.max(depositCents(d) - amountPaid, 0) : 0;
-  const canRecordPayment = waitingOnPayment || (isQuote && ["sent", "viewed", "accepted"].includes(d.status) && balanceDue > 0);
+  const canRecordPayment = waitingOnPayment || (isQuote && ["sent", "viewed", "accepted"].includes(d.status) && balanceDue > 0 && !invoicedAs);
   const recordDefault = quoteDepositLeft > 0 ? quoteDepositLeft : balanceDue;
   const recordClaimed = depositClaimed || invoiceClaimed;
   const reminderMsg = [
@@ -245,7 +249,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   if (isDraft) next = { tone: "go", title: `Next step: send it to ${first}`, text: `Your ${kind} is saved as a draft and ${first} cannot see it yet. Email it or send it on WhatsApp below.` };
   else if (d.status === "accepted" && depositClaimed) next = { tone: "go", title: `${first} says the deposit is paid`, text: `Check your bank for ${formatRand(depositOutstanding)} with the reference ${d.number}. When it has arrived, tap "Deposit received" below.` };
   else if (d.status === "accepted" && depositOutstanding > 0) next = { tone: "wait", title: `${first} said yes. Waiting for the ${formatRand(depositOutstanding)} deposit`, text: "They can pay it from the quote page, online or by EFT. You will get an email the moment they do. If they paid you another way, record it below." };
-  else if (d.status === "accepted" && depositDue > 0) next = { tone: "go", title: `${first} said yes and the deposit is in`, text: "Create the invoice below. The deposit is credited to it automatically, so your client only pays the balance. If they pay the rest without an invoice, record it in the box above." };
+  else if (d.status === "accepted" && depositDue > 0 && !invoicedAs) next = { tone: "go", title: `${first} said yes and the deposit is in`, text: "Create the invoice below. The deposit is credited to it automatically, so your client only pays the balance. If they pay the rest without an invoice, record it in the box above." };
   else if (d.status === "accepted") next = { tone: "go", title: `${first} said yes!`, text: "Turn this accepted quote into an invoice in one tap. The job details carry over, so there is no retyping." };
   else if (d.status === "declined") next = { tone: "stop", title: `${first} declined this quote`, text: "A friendly message asking what they would like changed can win it back. You can also duplicate it, adjust it and send a new one." };
   else if (d.status === "paid" && !isQuote && creditedCents > 0 && amountPaid - creditedCents <= 0) next = { tone: "done", title: "Settled by credit note", text: "This invoice was fully credited, so nothing is owed and no payment came in." };
@@ -269,6 +273,8 @@ export default async function DocumentPage({ params, searchParams }: { params: P
       <Link href="/app/documents" className="text-sm font-semibold text-ink/50 hover:text-ink">← All documents</Link>
       <h1 className="mt-2 text-2xl font-extrabold">{d.number}</h1>
       <p className="text-ink/65">{clientName} · {formatRand(d.total_cents)} · <b className="capitalize">{String(d.status).replace("_", " ")}</b></p>
+      {fromQuote && <p className="mt-0.5 text-sm text-ink/55">From quote <Link className="font-bold underline" href={`/app/documents/${fromQuote.id}`}>{fromQuote.number}</Link></p>}
+      {invoicedAs && <p className="mt-0.5 text-sm text-ink/55">Invoiced as <Link className="font-bold underline" href={`/app/documents/${invoicedAs.id}`}>{invoicedAs.number}</Link></p>}
 
       <JourneyStrip steps={journey(d.type, d.status)} />
 
@@ -574,7 +580,12 @@ export default async function DocumentPage({ params, searchParams }: { params: P
       {(d.status === "accepted" && isQuote) || waitingOnQuote || waitingOnPayment ? (
         <Section title="What to do next">
 
-          {isQuote && d.status === "accepted" && (
+          {isQuote && invoicedAs && (
+            <ActionCard icon="🧾" title={`Invoiced as ${invoicedAs.number}`} description="Payments are recorded on the invoice from now on, so the balance there is the one to trust.">
+              <Link href={`/app/documents/${invoicedAs.id}`} className={btnOutline}>Open invoice {invoicedAs.number}</Link>
+            </ActionCard>
+          )}
+          {isQuote && d.status === "accepted" && !invoicedAs && (
             <ActionCard icon="🧾" title="Create the invoice" description="Makes an invoice from this accepted quote and sends it to the same client page. The job details carry over, so there is no retyping.">
               <form action={convertToInvoice}>
                 <input type="hidden" name="id" value={d.id} />

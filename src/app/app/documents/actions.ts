@@ -222,6 +222,11 @@ export async function recordPayment(fd: FormData) {
   const open = doc && ((doc.type === "invoice" && ["sent", "viewed", "partially_paid"].includes(doc.status)) || (doc.type === "quote" && ["sent", "viewed", "accepted"].includes(doc.status)));
   if (!doc || !open) redirect(`/app/documents/${id}`);
   const wasOpen = doc.status;
+  if (doc.type === "quote") {
+    // Once a quote has an invoice, payments belong on the invoice.
+    const { data: inv } = await sb.from("documents").select("id").eq("source_quote_id", id).limit(1);
+    if (inv?.length) redirect(`/app/documents/${inv[0].id}`);
+  }
   const { data: pays } = await sb.from("payments").select("amount_cents").eq("document_id", id);
   const balance = Number(doc.total_cents) - (pays ?? []).reduce((a, p) => a + Number(p.amount_cents), 0);
   if (balance <= 0) redirect(`/app/documents/${id}`);

@@ -6,6 +6,7 @@ import QRCode from "qrcode";
 import { createClient } from "@/lib/supabase/server";
 import { formatRand } from "@/lib/money";
 import { formatDate, waLink } from "@/lib/dates";
+import WhatsAppNote from "@/components/WhatsAppNote";
 import { formatSouthAfricaDateTime } from "@/lib/time";
 import { appUrl } from "@/lib/url";
 import { readableOn } from "@/lib/color";
@@ -79,6 +80,18 @@ export default async function PublicDocument({ params, searchParams }: { params:
   // A revised quote may have replaced this one: the client is sent to the new one instead of answering the old one.
   const adminDb = createAdminClient();
   const { data: me } = isQuote ? await adminDb.from("documents").select("id,site_access").eq("public_token", token).maybeSingle() : { data: null };
+  // A quote that already became an invoice: from then on the invoice is where the money is tracked.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const meId = (me as any)?.id as string | undefined;
+  const { data: invoicedRows } = isQuote && d.status === "accepted" && meId ? await adminDb.from("documents").select("number,public_token").eq("source_quote_id", meId).neq("status", "draft").order("created_at", { ascending: false }).limit(1) : { data: null };
+  const invoicedAs = (invoicedRows?.[0] as { number: string; public_token: string } | undefined) ?? null;
+  // An invoice made from a quote: which quote it came from.
+  const { data: srcRow } = !isQuote ? await adminDb.from("documents").select("source_quote_id").eq("public_token", token).maybeSingle() : { data: null };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const srcQuoteId = (srcRow as any)?.source_quote_id as string | undefined;
+  const { data: srcQuote } = srcQuoteId ? await adminDb.from("documents").select("number").eq("id", srcQuoteId).maybeSingle() : { data: null };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const fromQuoteNumber = ((srcQuote as any)?.number as string | undefined) ?? null;
   const { data: newer } = me ? await adminDb.from("documents").select("public_token,number").eq("revises_id", me.id).neq("status", "draft").order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null };
   const replacedBy = newer && !["accepted", "paid"].includes(d.status) ? newer : null;
   // "Today" in South Africa, so a quote does not expire a couple of hours early or late.
@@ -184,7 +197,7 @@ export default async function PublicDocument({ params, searchParams }: { params:
   const invoiceBalance = Math.max(Number(d.total_cents) - Number(data.paid_cents ?? 0), 0);
   const heroPaid = Math.min(Number(data.paid_cents ?? 0), Number(d.total_cents));
   // An accepted quote that has had some money paid but not all of it (deposit, part payments).
-  const quotePart = isQuote && d.status === "accepted" && heroPaid > 0 && invoiceBalance > 0;
+  const quotePart = isQuote && d.status === "accepted" && heroPaid > 0 && invoiceBalance > 0 && !invoicedAs;
   const invoiceClaimed = unpaidInvoice && Boolean(data.deposit_claimed_at);
 
   async function promise(formData: FormData) {
@@ -249,7 +262,7 @@ export default async function PublicDocument({ params, searchParams }: { params:
             <a href={`/d/${token}/pdf`} className="shrink-0 rounded-full px-3.5 py-2 text-xs font-bold" style={soft}>Download PDF</a>
           </div>
           <div className="mt-7 border-t border-current/20 pt-5">
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] opacity-75">{isQuote ? "Prepared for" : "Invoice for"} {c.name}</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.16em] opacity-75">{isQuote ? "Prepared for" : "Invoice for"} {c.name}{!isQuote && fromQuoteNumber ? ` · from quote ${fromQuoteNumber}` : ""}</p>
             <h1 className="mt-2 max-w-2xl text-3xl font-black leading-tight tracking-tight sm:text-4xl">{d.title || (isQuote ? "A clear plan for your project" : label)}</h1>
             <div className="mt-5 flex flex-wrap items-end justify-between gap-4">
               <div>
@@ -257,7 +270,7 @@ export default async function PublicDocument({ params, searchParams }: { params:
                 <p className="mt-1 text-4xl font-black tracking-tight sm:text-5xl">{showOptionCards && optionCards.length > 1 && <span className="mr-2 text-lg font-bold opacity-75">From</span>}{formatRand((unpaidInvoice || quotePart) && heroPaid > 0 ? invoiceBalance : d.total_cents)}</p>
                 {(unpaidInvoice || quotePart) && heroPaid > 0 && <p className="mt-1 text-sm font-semibold opacity-80">{formatRand(d.total_cents)} total, {formatRand(heroPaid)} already paid</p>}
               </div>
-              <p className="rounded-full px-3 py-1.5 text-xs font-bold" style={soft}>{isQuote ? (d.status === "paid" ? "Paid in full" : quotePart ? "Part paid" : d.status === "accepted" ? "Accepted" : validLabel(d.expiry_date, southAfricaDate())) : d.status === "paid" ? "Paid in full" : `Due ${formatDate(d.due_date)}`}</p>
+              <p className="rounded-full px-3 py-1.5 text-xs font-bold" style={soft}>{isQuote ? (d.status === "paid" ? "Paid in full" : quotePart ? "Part paid" : invoicedAs ? "Invoiced" : d.status === "accepted" ? "Accepted" : validLabel(d.expiry_date, southAfricaDate())) : d.status === "paid" ? "Paid in full" : `Due ${formatDate(d.due_date)}`}</p>
             </div>
           </div>
         </div>
@@ -279,6 +292,7 @@ export default async function PublicDocument({ params, searchParams }: { params:
                 <label htmlFor="access" className="block text-xs font-black">Where should we come?</label>
                 <textarea id="access" name="access" rows={3} maxLength={400} defaultValue={(me as any)?.site_access ?? ""} placeholder="Address, gate code, who to ask for" className="mt-1 w-full rounded-lg border border-ink/20 p-2 text-sm font-normal outline-none focus:border-ink/50" />
                 <button type="submit" className="mt-2 inline-flex min-h-10 items-center rounded-full px-4 text-sm font-black" style={{ background: color, color: fg }}>{(me as any)?.site_access ? "Update" : "Send to " + b.name}</button>
+                {b.phone && <WhatsAppNote base={waLink(b.phone, "")} intro={`Hi ${b.name}, about quote ${d.number}. Where to come:`} fieldId="access" label="Send on WhatsApp" className="ml-2 mt-2 inline-flex min-h-10 items-center rounded-full border border-ink/20 bg-white px-4 text-sm font-black" />}
               </form>
             </div>
           )}
@@ -311,6 +325,13 @@ export default async function PublicDocument({ params, searchParams }: { params:
             <div role="status" className="mb-5 rounded-2xl bg-lime/60 p-3 text-center">
               <p className="font-black">Thank you, {formatRand(heroPaid)} received.</p>
               <p className="mt-0.5 text-sm font-semibold">{formatRand(invoiceBalance)} still to pay.</p>
+            </div>
+          )}
+          {invoicedAs && (
+            <div role="status" className="mb-5 rounded-2xl bg-lime/60 p-3 text-center">
+              <p className="font-black">This quote has been invoiced.</p>
+              <p className="mt-0.5 text-sm font-semibold">Invoice {invoicedAs.number} shows what is paid and what is left.</p>
+              <a href={`/d/${invoicedAs.public_token}`} className="mt-2 inline-flex min-h-10 items-center rounded-full bg-white/70 px-4 text-sm font-bold">View invoice {invoicedAs.number}</a>
             </div>
           )}
           {undo === "sign" && <p role="alert" className="mb-5 rounded-2xl bg-orange/15 p-3 text-center text-sm font-bold">Please type your full name to accept the quote.</p>}
@@ -477,6 +498,8 @@ export default async function PublicDocument({ params, searchParams }: { params:
                           </dl>
                         </>
                       )}
+                      {/* wa-deposit */}
+                      {b.phone && <div className="mt-3 text-center"><WhatsAppNote base={waLink(b.phone, "")} intro={`Hi ${b.name}, I have paid the deposit of ${formatRand(depositOutstanding)} for quote ${d.number}. Please check your account.`} label={`Tell ${b.name} on WhatsApp`} /></div>}
                       {depositClaimed ? (
                         <p role="status" className="mt-3 rounded-xl bg-lime p-3 text-center text-sm font-bold">Thanks! {b.name} has been told and will confirm once the money reaches their account.</p>
                       ) : (
@@ -550,6 +573,17 @@ export default async function PublicDocument({ params, searchParams }: { params:
             );
           })()}
 
+          {quotePart && depositOutstanding <= 0 && Boolean(hasBank) && (
+            <section aria-label="Pay the balance" className="mt-6 rounded-2xl border border-ink/10 bg-white p-4">
+              <h2 className="text-xs font-bold uppercase tracking-[.14em] text-ink/45">Pay the balance</h2>
+              <p className="mt-2 text-sm leading-relaxed text-ink/80">{formatRand(invoiceBalance)} is still to pay. You can pay it by EFT with the reference below, or wait for {b.name} to send an invoice.</p>
+              <dl className="mt-1">
+                <Row k="Account holder" v={b.bank_account_holder} /><Row k="Bank" v={`${b.bank_name ?? ""} ${b.bank_account_type ?? ""}`.trim()} />
+                <Row k="Amount" v={formatRand(invoiceBalance)} copy={(invoiceBalance / 100).toFixed(2)} />
+                <Row k="Account number" v={b.bank_account_number} copy={String(b.bank_account_number)} /><Row k="Branch code" v={b.bank_branch_code} copy={String(b.bank_branch_code)} /><Row k="Reference" v={d.number} copy={String(d.number)} />
+              </dl>
+            </section>
+          )}
           {showBank && !depositActive && (
             <section id="pay" className="mt-5 rounded-2xl border border-ink/10 p-4 text-sm">
               <PayshapBox amount={unpaidInvoice ? invoiceBalance : undefined} />
@@ -564,6 +598,8 @@ export default async function PublicDocument({ params, searchParams }: { params:
                   </dl>
                 </>
               )}
+              {/* wa-invoice */}
+              {unpaidInvoice && b.phone && <div className="mt-3 text-center"><WhatsAppNote base={waLink(b.phone, "")} intro={`Hi ${b.name}, I have paid ${formatRand(invoiceBalance)} for invoice ${d.number}. Please check your account.`} label={`Tell ${b.name} on WhatsApp`} /></div>}
               {unpaidInvoice && (
                 invoiceClaimed ? (
                   <>

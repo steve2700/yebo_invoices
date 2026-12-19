@@ -21,5 +21,18 @@ step("review button on paid quotes", "{googleUrl && (\n                <a href={
 step("part-paid box", "Thank you, {formatRand(heroPaid)} received.", '          {undo === "sign" && <p role="alert"',
   '          {quotePart && (\n            <div role="status" className="mb-5 rounded-2xl bg-lime/60 p-3 text-center">\n              <p className="font-black">Thank you, {formatRand(heroPaid)} received.</p>\n              <p className="mt-0.5 text-sm font-semibold">{formatRand(invoiceBalance)} still to pay.</p>\n            </div>\n          )}\n          {undo === "sign" && <p role="alert"');
 step("breakdown rows", "(unpaidInvoice || quotePart) && heroPaid > 0 && creditedTotal === 0", "{unpaidInvoice && heroPaid > 0 && creditedTotal === 0 && (", "{(unpaidInvoice || quotePart) && heroPaid > 0 && creditedTotal === 0 && (");
+step("pay the balance by EFT", "Pay the balance", "          {showBank && !depositActive && (",
+`          {quotePart && depositOutstanding <= 0 && Boolean(hasBank) && (
+            <section aria-label="Pay the balance" className="mt-6 rounded-2xl border border-ink/10 bg-white p-4">
+              <h2 className="text-xs font-bold uppercase tracking-[.14em] text-ink/45">Pay the balance</h2>
+              <p className="mt-2 text-sm leading-relaxed text-ink/80">{formatRand(invoiceBalance)} is still to pay. You can pay it by EFT with the reference below, or wait for {b.name} to send an invoice.</p>
+              <dl className="mt-1">
+                <Row k="Account holder" v={b.bank_account_holder} /><Row k="Bank" v={\`\${b.bank_name ?? ""} \${b.bank_account_type ?? ""}\`.trim()} />
+                <Row k="Amount" v={formatRand(invoiceBalance)} copy={(invoiceBalance / 100).toFixed(2)} />
+                <Row k="Account number" v={b.bank_account_number} copy={String(b.bank_account_number)} /><Row k="Branch code" v={b.bank_branch_code} copy={String(b.bank_branch_code)} /><Row k="Reference" v={d.number} copy={String(d.number)} />
+              </dl>
+            </section>
+          )}
+          {showBank && !depositActive && (`);
 if (changed) fs.writeFileSync(file, crlf ? s.replace(/\n/g, "\r\n") : s);
 console.log("Done. Now: NODE_OPTIONS=--max-old-space-size=4096 pnpm build");
